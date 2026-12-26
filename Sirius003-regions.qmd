@@ -228,11 +228,19 @@ kable(mat[1:10,1:5], caption="Matrix of interaction between host media and guest
 
 We propose here to identify the top countries in the sample of media that we have selected.
 
+```{r}
+# Load interaction matrix
+mat<-readRDS("data/interaction.RDS")
+# create column version
+col<- reshape2::melt(mat)
+names(col)<-c("j","i","Fij")
+```
 
 ### Compute parameters
 
 ```{r}
-mat<-readRDS("data/interaction.RDS")
+
+
 
 ## Add parameters
 tab<-data.frame(ISO3=substr(rownames(mat),1,3), NAME = substr(rownames(mat),5,200))
@@ -351,6 +359,9 @@ mf_layout("Dorling cartogram of median salience of guest countries (2013-2020)",
 
 ```{r}
 mat<-readRDS("data/interaction.RDS")
+# create column version
+col<- reshape2::melt(mat)
+names(col)<-c("j","i","Fij")
 ```
 
 ### Correlation matrix
@@ -399,39 +410,40 @@ grid.arrange(plot1, plot2, ncol=2)
 
 
 
-### Principal Component Analysis
-
-The PCA provide a first viusalization of the proximity between media and some clustrs can be easily observed on the plan defined by the two first component. It is a simple approximation and better results could be obtained with Multi Dimensional Scaling (MDS) or Network Analysis (it will be done later).
-
-```{r}
-
-#library(explor)
-acp<-PCA(cor2, graph=F, ncp=20)
-#explor(acp)
-res <- explor::prepare_results(acp)
-explor::PCA_ind_plot(res, xax = 1, yax = 2, ind_sup = FALSE, lab_var = "Lab",
-    ind_lab_min_contrib = 0, col_var = NULL, labels_size = 9, point_opacity = 0.5,
-    opacity_var = NULL, point_size = 64, ellipses = FALSE, transitions = TRUE,
-  labels_positions = "auto", xlim = c(-10, 6), ylim = c(-8, 6))
-
-```
-
-- **Comment** : The figure reveals immediately a clustering of media based on geographical or language proximity. Notice the specific situation of the french media *Le Monde* in an intermediate position between media from Western Europe and media from Northern Africa. 
 
 
 
+### K-means
 
-
-### Hierarchical Cluster Analysis
-
-The hierarchical cluster analysis is realized on the components of the previous PCA.
+The cluster analysis is realized with k-means method using (1-cor)/2 as distance.
 
 
 ```{r}
+set.seed(42)
+cor2 <- cor(mat,use = "pairwise.complete.obs", method="spearman")
 
-cah_sta <- HCPC(acp,nb.clust = 7,graph = F)
+dis<-(1-cor2)/2
+dis<-as.dist(dis)
+clus <- kmeans(x=dis,centers = 7,iter.max = 1000,nstart = 100,)
+w<-clus$cluster
+w<-w[order(w)]
+w
 
-plot(cah_sta,choice = "tree")
+
+
+t <- data.frame(i=names(w),
+                C_i = w)
+t$C_i <- as.factor(t$C_i)
+levels(t$C_i) <-c("M1: SovUni",
+                  "M2: AsiPaci",
+                  "M3: AmrLat",
+                   "M4: Europe",
+                   "M5: ComWlt",
+                   "M6: AfrNof",
+                   "M7: SubAfr")
+      
+col <- left_join(col,t)
+table(col$C_i)
 
 ```
 
@@ -460,20 +472,14 @@ nodes<-data.frame(code = unique(c(int$i,int$j)))
 nodes$code<-as.character(nodes$code)
 nodes$id<-1:length(nodes$code)
 nodes$label<-nodes$code
-nodes$type <-as.factor(cah_sta$data.clust$clust)
-nodes$label
-nodes$type
-levels(nodes$type)
-levels(nodes$type)<-c("A.1 : Subsaharan Africa",
-                      "A.2 : Northern Africa",
-                      "C.1 : Former Soviet Union",
-                      "C.2 : Asia-Pacifica",
-                      "C.3 : Latin America & Spain",
-                      "B.2 : Western Europe & Middle East",
-                      "B.1 : Anglo-american world")
-nodes$type<-as.factor(as.character(nodes$type))
+w <-t
+names(w)<-c("code","type")
+nodes <- nodes %>% left_join(w)
+
+
+
 nodes$color <-nodes$type
-levels(nodes$color) <-c("orange","yellow", "red","pink","lightblue","blue","green")
+levels(nodes$color) <-c("brown","orange", "blue","pink","green","lightblue","red")
 #levels(nodes$color) <-rainbow(7)
 #nodes$color[nodes$code %in% int$j]<-"red"
 
@@ -578,55 +584,65 @@ grid.arrange(plot1, plot2, ncol=2)
 ```{r}
 
 #library(explor)
-acp2<-PCA(cor3, graph=F,ncp = 30)
+#acp2<-PCA(cor3, graph=F,ncp = 30)
 #explor(acp2)
 #res <- explor::prepare_results(acp2)
 
 
 ```
 
+### K-means
 
-### Hierarchical Cluster Analysis
+The hierarchical cluster analysis is realized on the matrix of dissimilarity between $D$ defined as the difference between 1 and the Spearman correlation coefficient divided by 2.
 
-The hierarchical cluster analysis is realized on the matrix of dissimilarity between $D$ defined as the difference between 1 and the Spearman correlation coefficient : 
+$D_{ij} = \frac{(1 - \rho_{ij})}{2}$
 
-$D_{ij} = 1 - \rho_{ij}$
-
-We can then apply different clustering methods. We have chosen here the classical method of Ward. 
+We can then apply different clustering methods. We have chosen here the classical k-means method.
 
 ```{r}
-mydis2<-1-cor3
+set.seed(42)
+cor4 <- cor(mat3,use = "pairwise.complete.obs", method="pearson")
+dis<-(1-cor4)/2
+dis<-as.dist(dis)
+clus <- kmeans(x=dis,centers = 6,iter.max = 1000,nstart = 100)
+w<-clus$cluster
+w<-w[order(w)]
+w
 
-cah_euc2 <- HCPC(acp2,nb.clust = 6,method = "ward",graph = F)
-
-plot(cah_euc2,choice = "tree",title = "Hierarchical clustering of media")
 
 
-
-
+t2 <- data.frame(j=names(w),
+                C_j = w)
+t2$C_j <- as.factor(t2$C_j)
+levels(t2$C_j) <-c("C1: SubsAfr",
+                  "C2: AsiPac",
+                  "C3: LatAmr",
+                   "C4: EurWes",
+                   "C5: EurEas",
+                  "C6: MENA")
+      
+col <- left_join(col,t2)
 
 ```
 
 
+
+
 ```{r}
-x<-cah_euc2$data.clust
-clas <-data.frame(ISO3=rownames(x), myclus=x$clust )
-clas$myclus<-as.factor(clas$myclus)
-levels(clas$myclus) <- c("B.1 Eastern Europe",
-                         "B.2 Western Europe",
-                         "B.3 Latin America",
-                         "A.1 Middle East & North Africa",
-                         "C.  Anglo-Asia-Pacifica",
-                         "A.2 Subsaharan Africa"
-                         )
-clas$myclus<-as.factor(as.character(clas$myclus))
+
+names(t2)<-c("ISO3","C_j")
+t2$Clus<-as.character(t2$C_j)
+t2$ISO3 <- substr(as.character(t2$ISO3),1,3)
+wld2<-left_join(wld,t2)
+table(wld2$Clus)
+
 mypal<-c("lightyellow","orange","red","pink","lightgreen", "lightblue")
 
-wld2<-left_join(wld,clas)
+
 mf_map(map, type="base", col="lightgray")
 mf_map(wld2, 
        type="typo",
-       var="myclus", 
+       var="C_j", 
        leg_title = "WORLD REGIONS", 
        add=T,
        pal=mypal)
@@ -635,5 +651,32 @@ mf_layout(title = "World regions according to media coverage (2013-2020)",
           scale = F, 
           arrow=F,
           frame = T)
+```
+
+
+# C. SYNTHESIS
+
+```{r}
+levels(col$C_i) <- c("3.SovUni", "6.AsiPaci", "1.AmrLat",  "2.Europe",  "7.ComWlt" , "4.AfrNof",  "5.SubAfr")
+col$C_i <- as.factor(as.character(col$C_i))
+levels(col$C_j) <-c("5.SubsAfr", "6.AsiPac", "1.LatAmr", "2.EurWes", "3.EurEas",  "4.MENA")
+
+col$C_j <- as.factor(as.character(col$C_j))
+col$Cij<-paste(col$C_i, col$C_j)
+col<-col %>% filter(is.na(Fij)==F)
+mod<-glm(formula = Fij~i+j, family="poisson", data=col)
+col$Eij<-mod$fitted.values
+int<- col %>% group_by(C_i, C_j) %>% 
+  summarise(Fij=sum(Fij), Eij=sum(Eij)) %>% ungroup() %>%
+  mutate(Rij = Fij/Eij)
+kable(int)
+
+int$RRij <- cut(int$Rij, breaks=c(0,0.25,0.5,1,2,4,8))
+#int$C_j<-factor(int$C_j, levels= rev(levels(int$C_j)))
+ggplot(data = int) + aes(x=C_i,
+                         y=C_j,
+                         fill=RRij)+
+  geom_tile() + theme_classic() + scale_fill_brewer(palette="RdYlBu",direction = -1)  
+
 ```
 

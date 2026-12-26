@@ -1,0 +1,174 @@
+---
+title: "Regionalisation of the world by media flows"
+subtitle: "Sirius Project - Working Paper 003"
+author: "Claude Grasland"
+date: "2026-02-24"
+date-format: iso
+lang: en
+format:
+  html:
+    embed-resources: true
+    theme: yeti
+    smooth-scroll: true
+    fontsize: 0.9em
+    toc: true
+    toc-depth: 2
+    toc-title: "."
+    css: custom.css
+    crossrefs-hover: false
+execute:
+  warning: false
+  message: false 
+  cache: false   
+  echo: false
+  comment: false
+knitr:
+  opts_chunk:
+    out.width: "100%"
+editor_options: 
+  chunk_output_type: console
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+```{r}
+library(data.table)
+library(dplyr)
+library(ggplot2)
+library(ggrepel)
+library(knitr)
+#library(FactoMineR)
+library(sf, quietly = T)
+#library(DT)
+library(mapsf)
+library(blockmodeling)
+#library(mapsf, quietly = T)
+#library(visNetwork, quietly=T)
+```
+## (A) Definition of interaction
+
+### Raw matrix
+
+We have elaborated a matrix of 187 guest countries described by 27 media outlets over a long time period (1st July 2013 to 30th June 2020). Each column has been normalized in order to reach a value of 100,000 news.
+
+```{r}
+mat<-readRDS("data/interaction.RDS")
+row.names(mat) <- substr(row.names(mat),1,3)
+kable(mat[1:10,1:5], caption="Matrix of interaction between host media and guest countries (p.100,000)",)
+```
+
+- **Comment** : 
+  +   Lecture in column : over the period of observation, the proportion of foreign news published by La Nacion about Australia is equal to 1492/100,000 or 1.49 % . It is much more than the news about Afghanistan which is 157/10000 or 0.16% The number of news published by this media about Argentina is not available as the location of the host media is Argentina and the news is not a foreign one. 
+  + lecture in line : Argentina is more likely to be present in the news published by the Brazilian media O Globo frm Brazil (3.93%) than in the news published by the Toronto Star from Canada (0.29%)
+  
+### Preferential network
+
+We estimate for each country the existence of a preferential relation by comparing the observed interaction to the median interaction of country with all the media.
+
+$Pre_{ij} = F{ij} / Med_j(F_{ij})$
+
+```{r}
+Mean <- apply(mat,1,mean, na.rm=T)
+sd <- apply(mat,1,sd, na.rm=T)
+pre <- (mat-Mean)/sd
+kable(pre[1:10,1:5], caption="Matrix of preferential interaction between host media and guest countries (p.100,000)",digits=2)
+```
+
+### Chisquare
+
+```{r}
+chi<-(mat-Mean)**2/Mean
+
+kable(chi[1:10,1:5], caption="Chi-square of differences",digits=2)
+```
+
+
+
+### Binary matrix
+
+We transform the matrix in binary network by putting the value 1 if the preference level is greater than 2 and 0 in contrary case.
+
+```{r}
+bin<-pre
+bin[pre>1]<-1
+bin[pre<=1]<-0
+#bin[mat<5]<-0
+bin[is.na(bin)]<-1
+kable(bin[1:10,1:5], caption="Matrix of preferential interaction between host media and guest countries (p.100,000)",digits=2)
+apply(bin,2,sum)
+```
+
+
+## (B) Small example
+
+We extract a small sample of media and countries for preliminary experiments.
+
+```{r}
+myhost <-c("FRA_lmonde","DEU_frankf","ITA_repubb",
+           "ZAF_times","KEN_standa","NGA_vangua",
+           "IND_tindia","CHN_mopost","IDN_republ",
+           "BRA_oglobo","ARG_nacion","MEX_inform")
+myguest <-c("DNK","SWE","GRC","NLD","AUT","TUR",
+            "MWI","ETH","ZMB","SEN","MAR","MLI",
+            "BGD","VNM","TWN","JPN","THA","KOR",
+            "COL","VEN","HTI","BOL","CUB","PER")
+selbin<-bin[row.names(bin) %in% myguest,colnames(bin) %in% myhost]
+kable(selbin)
+plotMat(selbin,cex.axes = 0.6)
+```
+
+###
+```{r}
+res <- optRandomParC( M = selbin ,seed = 63,
+                            k = c(4,4) , 
+                            rep = 1000,
+                            nCores = 0,
+                            blocks = c('nul','com'),
+                            approaches = 'bin')
+
+clushost<-res$best$best1$clu[[2]]
+clusguest<-res$best$best1$clu[[1]]
+gg<-paste(clusguest,rownames(selbin),sep="_")
+hh<-paste(clushost,colnames(selbin),sep="_")
+selbin2<-selbin
+rownames(selbin2)<-gg
+colnames(selbin2)<-hh
+selbin2<-selbin2[order(clusguest),order(clushost)]
+
+plotMat(t(selbin2),cex.axes=0.6)
+
+```
+
+
+
+
+
+
+
+## (C) Full example
+
+```{r}
+res<-optRandomParC(M = bin,
+                   k = c(5,5) , 
+                   rep = 10 ,
+                   approach ='bin' , 
+                   blocks = c ('nul','com') ,
+                   nCores = 0)
+clushost<-res$best$best1$clu[[2]]
+clusguest<-res$best$best1$clu[[1]]
+gg<-data.frame(ISO3=row.names(bin), clus= res$best$best1$clu[[1]]) 
+hh<-data.frame(ISO3=colnames(bin), clus= res$best$best1$clu[[2]]) 
+selbin2<-bin
+#rownames(selbin2)<-
+#colnames(selbin2)<-hh
+selbin2<-selbin2[order(clusguest),order(clushost)]
+
+plotMat(selbin2,cex.axes=0.3,)
+
+map<-readRDS("geom/world_riate.RDS") %>% left_join(gg)
+map<-st_make_valid(map)
+mf_map(map,type = "typo",var="clus")
+
+```
+

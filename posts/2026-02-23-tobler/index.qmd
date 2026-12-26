@@ -1,6 +1,6 @@
 ---
-title: "The world seen from Sirius"
-description: "A tribute to Waldo Tobler"
+title: "The world seen from Sirius (1)"
+description: "A new measure of salience of countries"
 author:
   - name: Claude Grasland
     url: https://sirius.github.io/
@@ -15,7 +15,67 @@ image: news.jpg
 draft: false # setting this to `true` will prevent your post from appearing on your listing page until you're ready!
 bibliography: references.bib
 ---
+```{r}
+library(dplyr)
+library(data.table)
+library(ggplot2)
+library(sf)
+library(mapsf)
+library(gridExtra)
+
+grat<-st_read(("../../geom/grat30.geojson"))
+map<- readRDS("../../geom/world_riate.RDS") %>%st_transform(st_crs(grat))
+
+listcountry<-map$ISO3
+
+dt1 <- readRDS("../../data/tags_pays_week.RDS")
+dt2 <- readRDS("../../data/tags_pays_meddia.RDS")
+int <-readRDS("../../data/interaction.RDS")
+
+
+
+```
+
 
 **The world seen from Sirius** 
 
 ## Summary
+
+## Objective
+
+
+
+## Flags
+
+```{r}
+g1<-ggplot(dt1) +aes(x=t, y=NPL) + geom_bar(stat="identity") + scale_x_datetime("Time period (365 weeks)") + 
+  scale_y_continuous("Probability") + ggtitle("NEPAL") + theme_light()
+g1
+
+g2<-ggplot(dt1) +aes(x=t, y=SYR) + geom_bar(stat="identity") + scale_x_datetime("Time period (365 weeks)") + 
+  scale_y_continuous("Probability") + ggtitle("SYRIA")
+
+g3<-ggplot(dt1) +aes(x=t, y=UKR) + geom_bar(stat="identity") + scale_x_datetime("Time period (365 weeks)") + 
+  scale_y_continuous("Probability") + ggtitle("UKRAINE")
+
+g4<-ggplot(dt1) +aes(x=t, y=VEN) + geom_bar(stat="identity") + scale_x_datetime("Time period (365 weeks)") + 
+  scale_y_continuous("Probability") + ggtitle("VENEZUELA")
+
+grid.arrange(g1,g2,g3,g4,ncol=2)
+
+
+```
+
+
+
+
+
+## Timelines
+
+
+## Top countries
+
+
+
+
+

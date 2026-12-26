@@ -47,18 +47,17 @@ hc$tag<-hc$Fijt > 0
 int<-hc[,.(flag=as.numeric(Fijt>0), tot=1),.(i,j,t)]
 
 
-# Summarise flag by media
+# Summarise flags by media x pays
 t1 <- int[,.(x=sum(flag),n=sum(tot)),.(i,j)]
 t1$p<-t1$x/t1$n
 tab<-dcast(t1,formula = j~i, value.var = "p")
-mat<-as.matrix(tab[,-1])
-rownames(mat)<-tab$j
-mat[is.na(mat)]<-1
-x<-apply(mat,1,mean)
-mat2<-mat[x>0.01,]
+saveRDS(tab,"data/tags_pays_meddia.RDS")
 
-library(FactoMineR)
-library(explor)
-
-afc<-CA(mat2,ncp = 20)
-cah<-HCPC(afc,cluster.CA = "rows", ncp=7)
+# Sumamrise flags by pays x time
+int$t<-as.character(int$t)
+t2 <- int[,.(x=sum(flag),n=sum(tot)),.(j,t)]
+t2$p<-t2$x/t2$n
+tab2<-dcast(t2,formula = t~j, value.var = "p")
+tab2$t<-as.Date(tab2$t)
+plot(tab2$t,tab2$JPN, type="h", ylim=c(0,1))
+saveRDS(tab2,"data/tags_pays_week.RDS")
